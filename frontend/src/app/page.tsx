@@ -14,7 +14,7 @@ type Article = {
   matched_interests: string[];
 };
 
-const API_URL = "https://newsmind-1.onrender.com";
+const API_URL = "https://newsmind-2y2d.onrender.com";
 
 export default function Home() {
   const [articles, setArticles] = useState<Article[]>([]);

@@ -27,7 +27,7 @@ export default function AskNewsMind() {
     setSources([]);
 
     try {
-      const response = await fetch("https://newsmind-1.onrender.com/ask", {
+      const response = await fetch("https://newsmind-2y2d.onrender.com/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: question.trim() }),

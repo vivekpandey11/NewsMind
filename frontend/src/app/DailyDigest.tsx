@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
-const API_URL = "https://newsmind-1.onrender.com";
+const API_URL = "https://newsmind-2y2d.onrender.com";
 
 type DigestArticle = {
   title: string;
