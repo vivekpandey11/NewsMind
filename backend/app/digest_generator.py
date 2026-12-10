@@ -30,7 +30,7 @@ client = genai.Client(api_key=API_KEY) if API_KEY else None
 
 GEMINI_MODEL = "gemini-3.8-flash"
 
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 5
 MAX_ARTICLES = 8
 
 
