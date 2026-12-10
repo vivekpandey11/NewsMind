@@ -1,3 +1,4 @@
+
 import json
 import logging
 import os
@@ -8,7 +9,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
 
-# Reuse the existing interest profile
 from backend.app.relevance_ranking import USER_INTERESTS
 
 
@@ -23,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 NEWS_FILE = PROJECT_ROOT / "data" / "processed" / "ranked_news.json"
 CACHE_FILE = PROJECT_ROOT / "data" / "processed" / "daily_digest.json"
+
 load_dotenv(PROJECT_ROOT / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
@@ -52,7 +53,6 @@ def get_digest_articles(limit: int = MAX_ARTICLES) -> list[dict]:
     if not isinstance(articles, list):
         raise ValueError("Ranked news file must contain a list.")
 
-    # Only include articles matching at least one user interest.
     relevant_articles = [
         article
         for article in articles
@@ -60,7 +60,6 @@ def get_digest_articles(limit: int = MAX_ARTICLES) -> list[dict]:
         and article.get("matched_interests")
     ]
 
-    # Highest relevance score first.
     relevant_articles.sort(
         key=lambda article: article.get("relevance_score", 0),
         reverse=True,
@@ -96,7 +95,6 @@ Original link: {article.get('link', '')}
         )
 
     context = "\n".join(article_context)
-
     interests = ", ".join(USER_INTERESTS.keys())
 
     prompt = f"""
@@ -146,6 +144,7 @@ ARTICLE CONTEXT:
             error_text = str(exc)
 
             status_code = getattr(exc, "code", None)
+
             if callable(status_code):
                 try:
                     status_code = status_code()
@@ -186,6 +185,38 @@ ARTICLE CONTEXT:
 
 
 # --------------------------------------------------
+# Generate fallback digest without Gemini
+# --------------------------------------------------
+
+def generate_fallback_digest(articles: list[dict]) -> str:
+
+    fallback_items = []
+
+    for article in articles:
+        fallback_items.append(
+            f"""
+### {article.get('title', 'Untitled')}
+
+**Source:** {article.get('source', 'Unknown')}
+
+{article.get('summary', 'No summary available.')}
+
+**Why it matters:** This story matches your interests:
+{', '.join(article.get('matched_interests', []))}.
+
+[Read original article]({article.get('link', '')})
+"""
+        )
+
+    return (
+        "## Your Daily News Briefing\n\n"
+        "*AI summarization is temporarily unavailable. "
+        "Here is your briefing using available article summaries.*\n\n"
+        + "\n".join(fallback_items)
+    )
+
+
+# --------------------------------------------------
 # Main digest function
 # --------------------------------------------------
 
@@ -206,7 +237,7 @@ def create_daily_digest() -> dict:
         except (json.JSONDecodeError, OSError):
             logger.warning("Could not read digest cache. Regenerating.")
 
-    # Generate a fresh digest if today's cache is unavailable.
+    # Get personalized articles.
     articles = get_digest_articles()
 
     if not articles:
@@ -218,8 +249,21 @@ def create_daily_digest() -> dict:
             "articles": [],
         }
 
-    digest_text = generate_digest_text(articles)
+    # Try Gemini first, then use fallback.
+    try:
+        digest_text = generate_digest_text(articles)
+        digest_mode = "ai"
 
+    except Exception as exc:
+        logger.warning(
+            "Gemini unavailable. Generating fallback digest: %s",
+            exc,
+        )
+
+        digest_text = generate_fallback_digest(articles)
+        digest_mode = "fallback"
+
+    # Prepare selected articles.
     selected_articles = [
         {
             "title": article.get("title", ""),
@@ -234,6 +278,7 @@ def create_daily_digest() -> dict:
 
     result = {
         "status": "success",
+        "digest_mode": digest_mode,
         "digest_date": today,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "article_count": len(selected_articles),
@@ -241,15 +286,19 @@ def create_daily_digest() -> dict:
         "articles": selected_articles,
     }
 
-    # Save today's digest for future requests.
+    # Save today's digest.
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     with CACHE_FILE.open("w", encoding="utf-8") as file:
         json.dump(result, file, indent=2, ensure_ascii=False)
 
-    logger.info("Daily digest generated and cached successfully.")
+    logger.info(
+        "Daily digest generated successfully using %s mode.",
+        digest_mode,
+    )
 
     return result
+
 
 # --------------------------------------------------
 # Run directly for testing
@@ -263,6 +312,7 @@ if __name__ == "__main__":
         result = create_daily_digest()
 
         print("Status:", result["status"])
+        print("Mode:", result.get("digest_mode", "N/A"))
         print("Articles selected:", result["article_count"])
         print("\n" + result["digest"])
 
