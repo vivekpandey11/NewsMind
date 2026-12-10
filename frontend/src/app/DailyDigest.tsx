@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
-const API_URL = "https://newsmind-2y2d.onrender.com";
+const API_URL = "https://newsmind-1.onrender.com";
 
 type DigestArticle = {
   title: string;
@@ -101,11 +101,11 @@ export default function DailyDigest() {
             <span>{data.article_count} selected stories</span>
             {data.digest_date && (
               <>
-                <span>•</span>
+                <span>â€¢</span>
                 <span>{data.digest_date}</span>
               </>
             )}
-            <span>•</span>
+            <span>â€¢</span>
             <span>Personalized to your interests</span>
           </div>
 
@@ -156,7 +156,7 @@ export default function DailyDigest() {
                       rel="noopener noreferrer"
                       className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200"
                     >
-                      Read original article ↗
+                      Read original article â†—
                     </a>
                   </article>
                 ))}

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import AskNewsMind from "./AskNewsMind";
@@ -14,7 +14,7 @@ type Article = {
   matched_interests: string[];
 };
 
-const API_URL = "https://newsmind-2y2d.onrender.com";
+const API_URL = "https://newsmind-1.onrender.com";
 
 export default function Home() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -209,7 +209,7 @@ export default function Home() {
                   rel="noreferrer"
                   className="text-sm font-medium text-cyan-300 hover:text-cyan-200"
                 >
-                  Read original article ↗
+                  Read original article â†—
                 </a>
               </div>
             </article>
@@ -218,7 +218,7 @@ export default function Home() {
       </section>
 
       <footer className="border-t border-white/10 px-6 py-6 text-center text-xs text-slate-500">
-        NewsMind · Personalized news, powered by AI
+        NewsMind Â· Personalized news, powered by AI
       </footer>
     </main>
   );
