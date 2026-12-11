@@ -1,0 +1,22 @@
+
+name: NewsMind Automatic News Refresh
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  refresh-news:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wake up Render and refresh news
+        run: |
+          curl --fail --show-error --silent \
+            --retry 3 \
+            --retry-delay 10 \
+            --max-time 300 \
+            -X POST \
+            -H "X-Refresh-Token: ${{ secrets.NEWS_REFRESH_TOKEN }}" \
+            https://newsmind-1.onrender.com/refresh-news
