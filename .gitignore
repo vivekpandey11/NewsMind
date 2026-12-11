@@ -21,3 +21,9 @@ frontend/next-env.d.ts
 # Logs and temporary files
 *.log
 .DS_Store
+
+# Generated news data and local backups
+data/backup/
+data/processed/news_articles.json
+data/processed/ranked_news.json
+data/processed/daily_digest.json

@@ -36,3 +36,5 @@ websockets==17.3
 
 
 feedparser==6.0.14
+
+supabase==2.34.1

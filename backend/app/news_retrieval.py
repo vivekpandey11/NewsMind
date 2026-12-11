@@ -1,14 +1,9 @@
-
-import json
-import re
+﻿import re
 import math
-from pathlib import Path
 from collections import Counter
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-NEWS_FILE = PROJECT_ROOT / "data" / "processed" / "news_articles.json"
+from backend.app.supabase_store import get_articles
 
-# Common words that do not add much search relevance.
 STOP_WORDS = {
     "the", "is", "are", "was", "were", "a", "an", "and",
     "or", "but", "in", "on", "at", "to", "for", "of",
@@ -20,8 +15,7 @@ STOP_WORDS = {
     "latest", "news"
 }
 
-# Lightweight in-memory cache.
-_cached_mtime = None
+_cached_signature = None
 _cached_articles = []
 _cached_tokens = []
 _cached_doc_freq = Counter()
@@ -34,27 +28,24 @@ def tokenize(text: str) -> list[str]:
 
 
 def get_article_data():
-    global _cached_mtime
+    global _cached_signature
     global _cached_articles
     global _cached_tokens
     global _cached_doc_freq
     global _cached_avg_length
 
-    if not NEWS_FILE.exists():
-        raise FileNotFoundError(
-            "News file not found. Run news_ingestion.py first."
-        )
+    articles = get_articles(limit=500)
 
-    current_mtime = NEWS_FILE.stat().st_mtime_ns
+    if not isinstance(articles, list):
+        raise ValueError("Supabase news data must be a list.")
 
-    if _cached_mtime != current_mtime:
-        print("Loading news articles and building lightweight search index...")
+    signature = tuple(
+        (article.get("id"), article.get("updated_at"))
+        for article in articles
+    )
 
-        with NEWS_FILE.open("r", encoding="utf-8") as file:
-            articles = json.load(file)
-
-        if not isinstance(articles, list):
-            raise ValueError("News data must be a list of articles.")
+    if _cached_signature != signature:
+        print("Loading news from Supabase and building search index...")
 
         article_tokens = []
         doc_freq = Counter()
@@ -67,7 +58,6 @@ def get_article_data():
 
             tokens = tokenize(text)
             article_tokens.append(tokens)
-
             doc_freq.update(set(tokens))
 
         total_length = sum(len(tokens) for tokens in article_tokens)
@@ -79,7 +69,7 @@ def get_article_data():
             total_length / len(article_tokens)
             if article_tokens else 0
         )
-        _cached_mtime = current_mtime
+        _cached_signature = signature
 
     return (
         _cached_articles,
@@ -153,7 +143,6 @@ def retrieve_news(query: str, top_k: int = 3) -> list[dict]:
         if score <= 0:
             continue
 
-        # Normalize score to a convenient 0-1 range.
         similarity = score / (score + 5)
 
         results.append({

@@ -1,5 +1,6 @@
 
 import json
+import hashlib
 import logging
 import os
 import time
@@ -10,6 +11,7 @@ from dotenv import load_dotenv
 from google import genai
 
 from backend.app.relevance_ranking import USER_INTERESTS
+from backend.app.supabase_store import get_articles
 
 
 # --------------------------------------------------
@@ -21,7 +23,6 @@ logger = logging.getLogger("newsmind.digest")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-NEWS_FILE = PROJECT_ROOT / "data" / "processed" / "ranked_news.json"
 CACHE_FILE = PROJECT_ROOT / "data" / "processed" / "daily_digest.json"
 
 load_dotenv(PROJECT_ROOT / ".env")
@@ -41,17 +42,10 @@ MAX_ARTICLES = 8
 
 def get_digest_articles(limit: int = MAX_ARTICLES) -> list[dict]:
 
-    if not NEWS_FILE.exists():
-        raise FileNotFoundError(
-            "Ranked news file not found. "
-            "Run relevance_ranking.py first."
-        )
-
-    with NEWS_FILE.open("r", encoding="utf-8") as file:
-        articles = json.load(file)
+    articles = get_articles(limit=500)
 
     if not isinstance(articles, list):
-        raise ValueError("Ranked news file must contain a list.")
+        raise ValueError("Supabase news data must be a list.")
 
     relevant_articles = [
         article
@@ -143,6 +137,13 @@ ARTICLE CONTEXT:
             last_error = exc
             error_text = str(exc)
 
+            if (
+                "per day limit exceeded" in error_text.lower()
+                or "generaterequestsperday" in error_text.lower()
+            ):
+                logger.warning("Gemini daily quota exhausted. Skipping retries.")
+                raise
+
             status_code = getattr(exc, "code", None)
 
             if callable(status_code):
@@ -220,25 +221,41 @@ def generate_fallback_digest(articles: list[dict]) -> str:
 # Main digest function
 # --------------------------------------------------
 
+
 def create_daily_digest() -> dict:
 
     today = datetime.now().astimezone().date().isoformat()
 
-    # Check whether today's digest already exists.
+    # Fetch the current news directly from Supabase.
+    articles = get_digest_articles()
+
+    # Generate a fingerprint to invalidate the cache when news changes.
+    news_data = json.dumps(
+        articles,
+        sort_keys=True,
+        ensure_ascii=False,
+        default=str,
+    )
+    news_updated_at = hashlib.sha256(
+        news_data.encode("utf-8")
+    ).hexdigest()
+
     if CACHE_FILE.exists():
         try:
             with CACHE_FILE.open("r", encoding="utf-8") as file:
                 cached_digest = json.load(file)
 
-            if cached_digest.get("digest_date") == today:
+            if (
+                cached_digest.get("digest_date") == today
+                and cached_digest.get("news_updated_at") == news_updated_at
+            ):
                 logger.info("Returning cached daily digest.")
                 return cached_digest
 
+            logger.info("News data changed. Regenerating daily digest.")
+
         except (json.JSONDecodeError, OSError):
             logger.warning("Could not read digest cache. Regenerating.")
-
-    # Get personalized articles.
-    articles = get_digest_articles()
 
     if not articles:
         return {
@@ -249,7 +266,6 @@ def create_daily_digest() -> dict:
             "articles": [],
         }
 
-    # Try Gemini first, then use fallback.
     try:
         digest_text = generate_digest_text(articles)
         digest_mode = "ai"
@@ -263,7 +279,6 @@ def create_daily_digest() -> dict:
         digest_text = generate_fallback_digest(articles)
         digest_mode = "fallback"
 
-    # Prepare selected articles.
     selected_articles = [
         {
             "title": article.get("title", ""),
@@ -280,13 +295,13 @@ def create_daily_digest() -> dict:
         "status": "success",
         "digest_mode": digest_mode,
         "digest_date": today,
+        "news_updated_at": news_updated_at,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "article_count": len(selected_articles),
         "digest": digest_text,
         "articles": selected_articles,
     }
 
-    # Save today's digest.
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     with CACHE_FILE.open("w", encoding="utf-8") as file:

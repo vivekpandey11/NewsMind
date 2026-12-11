@@ -1,17 +1,21 @@
+
 from pathlib import Path
 import json
 import logging
 import os
+import secrets
 import time
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel
 from google import genai
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.digest_generator import create_daily_digest
 from backend.app.news_retrieval import retrieve_news
+from backend.app.news_pipeline import refresh_news
+from backend.app.supabase_store import get_articles
 
 
 # --------------------------------------------------
@@ -28,6 +32,8 @@ NEWS_FILE = PROJECT_ROOT / "data" / "processed" / "ranked_news.json"
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
+
+REFRESH_TOKEN = os.getenv("NEWS_REFRESH_TOKEN")
 
 GEMINI_MODEL = "gemini-3.8-flash"
 MAX_ATTEMPTS = 3
@@ -76,6 +82,51 @@ def health():
     return {"status": "healthy"}
 
 
+# --------------------------------------------------
+# Secure news refresh endpoint
+# --------------------------------------------------
+
+@app.post("/refresh-news")
+def refresh_news_endpoint(
+    x_refresh_token: str | None = Header(
+        default=None,
+        alias="X-Refresh-Token",
+    ),
+):
+
+    if not REFRESH_TOKEN:
+        raise HTTPException(
+            status_code=503,
+            detail="News refresh token is not configured.",
+        )
+
+    if (
+        not x_refresh_token
+        or not secrets.compare_digest(
+            x_refresh_token,
+            REFRESH_TOKEN,
+        )
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing refresh token.",
+        )
+
+    result = refresh_news()
+
+    if result.get("status") != "success":
+        raise HTTPException(
+            status_code=502,
+            detail=result.get("message", "News refresh failed."),
+        )
+
+    return result
+
+
+# --------------------------------------------------
+# Latest personalized news
+# --------------------------------------------------
+
 @app.get("/news")
 def get_news(limit: int = 10):
 
@@ -85,26 +136,19 @@ def get_news(limit: int = 10):
             detail="Limit must be between 1 and 100.",
         )
 
-    if not NEWS_FILE.exists():
-        raise HTTPException(
-            status_code=404,
-            detail="Ranked news file not found.",
-        )
-
     try:
-        with NEWS_FILE.open("r", encoding="utf-8") as file:
-            articles = json.load(file)
+        articles = get_articles(limit)
 
-    except (json.JSONDecodeError, OSError) as exc:
-        logger.exception("Failed to read ranked news file")
+    except Exception as exc:
+        logger.exception("Failed to fetch news from Supabase")
         raise HTTPException(
-            status_code=500,
-            detail="Could not read the ranked news file.",
+            status_code=502,
+            detail="Could not retrieve news from database.",
         ) from exc
 
     return {
-        "count": min(limit, len(articles)),
-        "articles": articles[:limit],
+        "count": len(articles),
+        "articles": articles,
     }
 
 
@@ -144,7 +188,6 @@ def generate_answer(prompt: str):
 
             error_text = str(exc)
 
-            # Daily quota exhausted: do not retry.
             if is_daily_quota_exhausted(error_text):
                 logger.warning(
                     "Gemini daily quota exhausted. "
@@ -238,7 +281,6 @@ def ask_news(request: AskRequest):
 
     try:
 
-        # Retrieve relevant articles.
         sources = retrieve_news(question, top_k=3)
 
         if not sources:
@@ -252,7 +294,6 @@ def ask_news(request: AskRequest):
                 "sources": [],
             }
 
-        # Prepare source context.
         context = "\n\n".join(
             f"Source {index}:\n"
             f"Title: {article.get('title', '')}\n"
@@ -282,7 +323,6 @@ USER QUESTION:
 
         response = generate_answer(prompt)
 
-        # Gemini unavailable: use article-based fallback.
         if response is None or not response.text:
 
             answer = generate_fallback_answer(
