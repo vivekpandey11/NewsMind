@@ -31,12 +31,22 @@ load_dotenv(PROJECT_ROOT / ".env")
 NEWS_FILE = PROJECT_ROOT / "data" / "processed" / "ranked_news.json"
 
 api_key = os.getenv("GEMINI_API_KEY")
-client = genai.Client(api_key=api_key) if api_key else None
+client = (
+    genai.Client(
+        api_key=api_key,
+        http_options=genai.types.HttpOptions(
+            timeout=30000,
+            retry_options=genai.types.HttpRetryOptions(attempts=1),
+        ),
+    )
+    if api_key
+    else None
+)
 
 REFRESH_TOKEN = os.getenv("NEWS_REFRESH_TOKEN")
 
-GEMINI_MODEL = "gemini-3.8-flash"
-MAX_ATTEMPTS = 3
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+MAX_ATTEMPTS = 2
 
 
 # --------------------------------------------------
