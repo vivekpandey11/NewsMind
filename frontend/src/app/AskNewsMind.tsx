@@ -1,6 +1,8 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 type Source = {
   title: string;
@@ -18,7 +20,6 @@ export default function AskNewsMind() {
 
   async function askQuestion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     if (!question.trim() || loading) return;
 
     setLoading(true);
@@ -34,18 +35,15 @@ export default function AskNewsMind() {
       });
 
       const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.detail || "Could not get an answer.");
+        throw new Error(data.detail || "Could not generate an answer.");
       }
 
       setAnswer(data.answer || "No answer was generated.");
       setSources(data.sources || []);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Could not connect to NewsMind API."
+        err instanceof Error ? err.message : "Could not connect to NewsMind."
       );
     } finally {
       setLoading(false);
@@ -53,77 +51,79 @@ export default function AskNewsMind() {
   }
 
   return (
-    <section className="mt-8 rounded-2xl border border-white/10 bg-slate-900 p-6 text-white">
-      <div className="mb-5">
-        <p className="text-sm font-medium text-cyan-400">
-          YOUR AI NEWS ASSISTANT
-        </p>
-        <h2 className="mt-1 text-2xl font-bold">Ask NewsMind</h2>
-        <p className="mt-2 text-sm text-slate-400">
-          Ask a question and get an answer grounded in your available news feed.
-        </p>
-      </div>
+    <section className="ai-panel">
+      <div className="ai-heading">✳ NEWSMIND INTELLIGENCE ENGINE</div>
+      <h3>Ask better questions.</h3>
+      <p className="ai-description">
+        Explore current developments using your news feed. Every answer is
+        grounded in retrieved articles and their sources.
+      </p>
 
-      <form onSubmit={askQuestion} className="flex flex-col gap-3 sm:flex-row">
+      <form onSubmit={askQuestion} className="ai-form">
         <input
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder="e.g. What is happening in Ukraine?"
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-800 px-4 py-3 text-white outline-none focus:border-cyan-400"
-          aria-label="Ask a news question"
+          placeholder="Ask about AI, business, technology, world events..."
+          aria-label="Ask NewsMind a question"
         />
-        <button
-          type="submit"
-          disabled={loading || !question.trim()}
-          className="rounded-xl bg-cyan-500 px-6 py-3 font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {loading ? "Thinking..." : "Ask AI"}
+        <button type="submit" disabled={loading || !question.trim()}>
+          {loading ? "THINKING..." : "ASK NEWSMIND ↗"}
         </button>
       </form>
 
+      <div className="topic-cloud">
+        {[
+          "Latest AI developments",
+          "Technology trends",
+          "Business and startups",
+        ].map((suggestion) => (
+          <button
+            type="button"
+            className="topic-chip"
+            key={suggestion}
+            onClick={() => setQuestion(suggestion)}
+          >
+            {suggestion}
+          </button>
+        ))}
+      </div>
+
       {loading && (
-        <p className="mt-5 text-sm text-cyan-300">
-          Searching articles and generating your answer...
-        </p>
+        <div className="empty-state">
+          Searching your news collection and preparing an answer...
+        </div>
       )}
 
-      {error && (
-        <p className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <div className="error-state">{error}</div>}
 
       {answer && (
-        <div className="mt-6 rounded-xl bg-slate-800/70 p-5">
-          <h3 className="mb-3 font-semibold text-cyan-300">AI Answer</h3>
-          <p className="whitespace-pre-wrap text-sm leading-7 text-slate-200">
-            {answer}
-          </p>
+        <div className="ai-answer">
+          <h4>✳ AI-GENERATED INSIGHT</h4>
+          <div className="markdown-content">
+            <ReactMarkdown>{answer}</ReactMarkdown>
+          </div>
 
           {sources.length > 0 && (
-            <div className="mt-6 border-t border-white/10 pt-4">
-              <h3 className="mb-3 font-semibold">Sources used</h3>
-              <div className="space-y-3">
+            <>
+              <div className="section-kicker" style={{ marginTop: 25 }}>
+                SOURCES BEHIND THIS ANSWER
+              </div>
+              <div className="source-list">
                 {sources.map((source, index) => (
                   <article
+                    className="source-card"
                     key={`${source.link}-${index}`}
-                    className="rounded-lg border border-white/10 p-3"
                   >
-                    <p className="text-xs text-cyan-300">
-                      [{index + 1}] {source.source}
-                    </p>
-                    <a
-                      href={source.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 block text-sm font-medium hover:text-cyan-300"
-                    >
-                      {source.title} â†—
+                    <small>
+                      SOURCE {String(index + 1).padStart(2, "0")} · {source.source}
+                    </small>
+                    <a href={source.link} target="_blank" rel="noopener noreferrer">
+                      {source.title} ↗
                     </a>
                   </article>
                 ))}
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

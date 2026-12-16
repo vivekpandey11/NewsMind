@@ -1,6 +1,7 @@
-﻿"use client";
 
-import { useEffect, useState } from "react";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import AskNewsMind from "./AskNewsMind";
 import DailyDigest from "./DailyDigest";
 
@@ -16,210 +17,365 @@ type Article = {
 
 const API_URL = "https://newsmind-1.onrender.com";
 
+const navigation = [
+  { id: "discover", label: "Discover", icon: "?" },
+  { id: "feed", label: "My Feed", icon: "?" },
+  { id: "research", label: "AI Research", icon: "?" },
+  { id: "briefing", label: "Daily Briefing", icon: "?" },
+  { id: "topics", label: "Topic Intelligence", icon: "?" },
+  { id: "saved", label: "Saved Stories", icon: "?" },
+];
+
+function formatDate(value: string) {
+  if (!value) return "Recently published";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function Home() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [active, setActive] = useState("discover");
+  const [saved, setSaved] = useState<string[]>([]);
 
   useEffect(() => {
     fetch(`${API_URL}/news?limit=100`)
       .then((response) => {
-        if (!response.ok) throw new Error("News API request failed");
+        if (!response.ok) throw new Error("News service is unavailable.");
         return response.json();
       })
       .then((data) => setArticles(data.articles ?? []))
-      .catch(() =>
-        setError("News load nahi hui. Check karo ki FastAPI server running hai.")
-      )
+      .catch(() => setError("Unable to load news. Please try again shortly."))
       .finally(() => setLoading(false));
   }, []);
 
-  const categories = [
-    "All",
-    ...Array.from(
-      new Set(articles.flatMap((article) => article.matched_interests ?? []))
-    ),
-  ];
+  const categories = useMemo(
+    () => [
+      "All",
+      ...Array.from(
+        new Set(articles.flatMap((article) => article.matched_interests ?? []))
+      ),
+    ],
+    [articles]
+  );
 
-  const filtered = articles.filter((article) => {
-    const matchesSearch = `${article.title} ${article.summary} ${article.source}`
-      .toLowerCase()
-      .includes(search.toLowerCase());
+  const filtered = useMemo(
+    () =>
+      articles.filter((article) => {
+        const text = `${article.title} ${article.summary} ${article.source}`;
+        const matchesSearch = text.toLowerCase().includes(search.toLowerCase());
+        const matchesCategory =
+          category === "All" ||
+          (article.matched_interests ?? []).includes(category);
+        const matchesSaved = active !== "saved" || saved.includes(article.link);
+        return matchesSearch && matchesCategory && matchesSaved;
+      }),
+    [articles, search, category, active, saved]
+  );
 
-    const matchesCategory =
-      category === "All" ||
-      (article.matched_interests ?? []).includes(category);
+  const sources = new Set(articles.map((article) => article.source)).size;
+  const topics = new Set(
+    articles.flatMap((article) => article.matched_interests ?? [])
+  ).size;
 
-    return matchesSearch && matchesCategory;
-  });
+  const featured = filtered[0];
+
+  function toggleSaved(link: string) {
+    setSaved((current) =>
+      current.includes(link)
+        ? current.filter((item) => item !== link)
+        : [...current, link]
+    );
+  }
+
+  function navigate(id: string) {
+    setActive(id);
+    setSearch("");
+    setCategory("All");
+  }
 
   return (
-    <main className="min-h-screen bg-[#090d16] text-slate-100">
-      <header className="border-b border-white/10 bg-[#0d1320]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              News<span className="text-cyan-400">Mind</span>
-            </h1>
-            <p className="mt-1 text-xs text-slate-400">
-              Your world, intelligently filtered.
-            </p>
-          </div>
-
-          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-300">
-            AI NEWS FEED
+    <main className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#" onClick={() => navigate("discover")}>
+          <span className="brand-mark">N</span>
+          <span>
+            <strong>NewsMind</strong>
+            <small>THE INTELLIGENCE ROOM</small>
           </span>
-        </div>
-      </header>
+        </a>
 
-      <section className="mx-auto max-w-7xl px-6 py-10">
-        <p className="text-sm font-medium text-cyan-400">
-          YOUR PERSONAL NEWS BRIEFING
-        </p>
-
-        <h2 className="mt-3 text-3xl font-bold sm:text-4xl">
-          Stay informed. Skip the noise.
-        </h2>
-
-        <p className="mt-3 max-w-2xl text-slate-400">
-          News collected from multiple sources and ranked against your interests.
-        </p>
-
-        /* Dashboard statistics */
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <p className="text-sm text-slate-400">Articles available</p>
-            <p className="mt-2 text-3xl font-semibold">{articles.length}</p>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <p className="text-sm text-slate-400">News sources</p>
-            <p className="mt-2 text-3xl font-semibold">
-              {new Set(articles.map((article) => article.source)).size}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-            <p className="text-sm text-slate-400">Matching categories</p>
-            <p className="mt-2 text-3xl font-semibold">
-              {new Set(
-                articles.flatMap((article) => article.matched_interests ?? [])
-              ).size}
-            </p>
-          </div>
-        </div>
-
-        /* Personalized Daily Digest */
-        <DailyDigest />
-
-        /* AI News Assistant */
-        <AskNewsMind />
-
-        /* Search and category filters */
-        <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search news, topics or sources..."
-            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 outline-none placeholder:text-slate-500 focus:border-cyan-400"
-          />
-
-          <select
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            className="rounded-xl border border-white/10 bg-[#111827] px-4 py-3 outline-none focus:border-cyan-400"
-          >
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* News feed */}
-        <div className="mb-5 mt-8 flex items-center justify-between">
-          <h3 className="text-xl font-semibold">Latest for you</h3>
-          <span className="text-sm text-slate-400">
-            {filtered.length} articles
-          </span>
-        </div>
-
-        {loading && (
-          <p className="py-10 text-slate-400">Loading your news...</p>
-        )}
-
-        {error && (
-          <p className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-red-300">
-            {error}
-          </p>
-        )}
-
-        {!loading && !error && filtered.length === 0 && (
-          <p className="rounded-xl border border-white/10 p-6 text-slate-400">
-            No matching articles. Try another search or category.
-          </p>
-        )}
-
-        <div className="grid gap-5 md:grid-cols-2">
-          {filtered.map((article, index) => (
-            <article
-              key={article.link || index}
-              className="rounded-2xl border border-white/10 bg-[#111827]/80 p-6 transition hover:border-cyan-400/40"
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="side-nav">
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => navigate(item.id)}
+              className={`nav-item ${active === item.id ? "active" : ""}`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-                  {article.source}
-                </span>
-
-                <span className="rounded-lg bg-white/5 px-2 py-1 text-xs text-slate-400">
-                  Match score: {article.relevance_score}
-                </span>
-              </div>
-
-              <h4 className="mt-4 text-lg font-semibold leading-7">
-                {article.title}
-              </h4>
-
-              <p className="mt-3 text-sm leading-6 text-slate-400">
-                {article.summary || "No summary available for this article."}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {(article.matched_interests ?? []).map((interest) => (
-                  <span
-                    key={interest}
-                    className="rounded-full border border-cyan-400/20 bg-cyan-400/5 px-3 py-1 text-xs text-cyan-200"
-                  >
-                    {interest}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-                <span className="text-xs text-slate-500">
-                  {article.published}
-                </span>
-
-                <a
-                  href={article.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-medium text-cyan-300 hover:text-cyan-200"
-                >
-                  Read original article â†—
-                </a>
-              </div>
-            </article>
+              <span className="nav-icon">{item.icon}</span>
+              {item.label}
+              {item.id === "saved" && saved.length > 0 && (
+                <span className="nav-count">{saved.length}</span>
+              )}
+            </button>
           ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="system-card">
+            <span className="status-dot" />
+            <div>
+              <strong>News intelligence active</strong>
+              <small>Connected to your news feed</small>
+            </div>
+          </div>
+          <div className="sidebar-foot">A clearer view of the world.</div>
+        </div>
+      </aside>
+
+      <section className="main-panel">
+        <header className="topbar">
+          <div className="breadcrumb">
+            NEWSMIND <span>/</span>{" "}
+            {navigation.find((item) => item.id === active)?.label.toUpperCase()}
+          </div>
+          <div className="topbar-right">
+            <span className="live-indicator"><i /> NEWS FEED CONNECTED</span>
+            <span className="avatar">N</span>
+          </div>
+        </header>
+
+        <div className="content-area">
+          <div className="eyebrow"><span /> YOUR PERSONAL INTELLIGENCE PLATFORM</div>
+
+          <div className="hero-heading">
+            <div>
+              <h1>
+                Understand the world.
+                <br />
+                <em>Beyond the headlines.</em>
+              </h1>
+              <p className="hero-description">
+                The stories that matter, filtered through your interests and
+                brought together with AI.
+              </p>
+            </div>
+            <div className="hero-date">
+              <span>YOUR NEWSROOM</span>
+              <strong>{new Date().toLocaleDateString("en-IN", {
+                weekday: "long", day: "numeric", month: "long"
+              })}</strong>
+            </div>
+          </div>
+
+          <div className="ticker">
+            <span className="ticker-label">IN THE FEED</span>
+            <div className="ticker-track">
+              {articles.slice(0, 5).map((article, index) => (
+                <span key={article.link}>
+                  {article.title}
+                  {index < Math.min(articles.length, 5) - 1 && <b> / </b>}
+                </span>
+              ))}
+              {!articles.length && <span>Curating your latest news...</span>}
+            </div>
+          </div>
+
+          <div className="stats-row">
+            <div className="stat-block">
+              <span>ARTICLES IN YOUR FEED</span>
+              <strong>{loading ? "—" : articles.length}</strong>
+            </div>
+            <div className="stat-block">
+              <span>NEWS SOURCES</span>
+              <strong>{loading ? "—" : sources}</strong>
+            </div>
+            <div className="stat-block">
+              <span>INTEREST AREAS</span>
+              <strong>{loading ? "—" : topics}</strong>
+            </div>
+            <div className="stat-note">
+              <span className="status-dot" />
+              Your intelligence feed
+              <small>Personalized news collection</small>
+            </div>
+          </div>
+
+          {active === "research" && (
+            <section id="research" className="workspace-section">
+              <div className="section-kicker">THINK DEEPER</div>
+              <h2>AI Research Desk</h2>
+              <p className="section-description">
+                Ask questions. Explore developments. Follow the sources.
+              </p>
+              <AskNewsMind />
+            </section>
+          )}
+
+          {active === "briefing" && (
+            <section id="briefing" className="workspace-section">
+              <div className="section-kicker">YOUR DAILY PERSPECTIVE</div>
+              <h2>The Daily Briefing</h2>
+              <p className="section-description">
+                A concise AI-generated overview of your important stories.
+              </p>
+              <DailyDigest />
+            </section>
+          )}
+
+          {(active === "discover" || active === "feed" ||
+            active === "saved" || active === "topics") && (
+            <>
+              {active === "discover" && (
+                <section className="featured-section">
+                  <div className="section-heading">
+                    <div>
+                      <div className="section-kicker">EDITOR&apos;S SELECTION</div>
+                      <h2>Today&apos;s perspective</h2>
+                    </div>
+                    <span className="subtle-label">01 / FEATURED STORY</span>
+                  </div>
+
+                  {featured && !loading ? (
+                    <article className="feature-card">
+                      <div className="feature-copy">
+                        <span className="feature-source">{featured.source}</span>
+                        <h3>{featured.title}</h3>
+                        <p>{featured.summary || "Explore this developing story."}</p>
+                        <div className="feature-meta">
+                          <span>{formatDate(featured.published)}</span>
+                          <a href={featured.link} target="_blank" rel="noreferrer">
+                            READ THE STORY ?
+                          </a>
+                        </div>
+                      </div>
+                      <div className="feature-art">
+                        <div className="orbit orbit-one" />
+                        <div className="orbit orbit-two" />
+                        <div className="orbit-core">N<span>?</span></div>
+                        <small>THE BIGGER PICTURE</small>
+                      </div>
+                    </article>
+                  ) : (
+                    <div className="empty-state">
+                      {loading ? "Gathering your stories..." : "No featured story available."}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <section className="workspace-section">
+                <div className="section-heading">
+                  <div>
+                    <div className="section-kicker">
+                      {active === "saved" ? "YOUR READING LIST" :
+                       active === "topics" ? "EXPLORE THE LANDSCAPE" :
+                       "CURATED FOR YOUR INTERESTS"}
+                    </div>
+                    <h2>
+                      {active === "saved" ? "Saved stories" :
+                       active === "topics" ? "Topic intelligence" :
+                       active === "feed" ? "Your personal feed" : "Latest stories"}
+                    </h2>
+                  </div>
+                  <span className="subtle-label">{filtered.length} STORIES</span>
+                </div>
+
+                {active === "topics" && (
+                  <div className="topic-cloud">
+                    {categories.filter((item) => item !== "All").map((item) => (
+                      <button
+                        key={item}
+                        className={`topic-chip ${category === item ? "selected" : ""}`}
+                        onClick={() => setCategory(category === item ? "All" : item)}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="feed-toolbar">
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search stories, topics and sources..."
+                    aria-label="Search stories"
+                  />
+                  <select
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    aria-label="Filter by topic"
+                  >
+                    {categories.map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {error && <div className="error-state">{error}</div>}
+                {loading && <div className="empty-state">Curating your news feed...</div>}
+                {!loading && !error && filtered.length === 0 && (
+                  <div className="empty-state">
+                    {active === "saved"
+                      ? "No saved stories yet. Bookmark an article to find it here."
+                      : "No matching stories. Try another search or topic."}
+                  </div>
+                )}
+
+                <div className="article-grid">
+                  {filtered.map((article, index) => (
+                    <article className="article-card" key={article.link || index}>
+                      <div className="article-topline">
+                        <span className="article-source">{article.source}</span>
+                        <button
+                          className={`save-button ${saved.includes(article.link) ? "is-saved" : ""}`}
+                          onClick={() => toggleSaved(article.link)}
+                          aria-label="Save story"
+                          title="Save story"
+                        >
+                          {saved.includes(article.link) ? "?" : "?"}
+                        </button>
+                      </div>
+                      <div className="article-number">STORY / {String(index + 1).padStart(2, "0")}</div>
+                      <h3>{article.title}</h3>
+                      <p className="article-summary">
+                        {article.summary || "Open this story to explore the latest development."}
+                      </p>
+                      <div className="article-tags">
+                        {(article.matched_interests ?? []).slice(0, 3).map((interest) => (
+                          <span key={interest}>{interest}</span>
+                        ))}
+                      </div>
+                      <div className="article-footer">
+                        <span>{formatDate(article.published)}</span>
+                        <a href={article.link} target="_blank" rel="noreferrer">
+                          READ STORY ?
+                        </a>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
+
+          <footer className="page-footer">
+            <span>NEWSMIND — THE INTELLIGENCE ROOM</span>
+            <span>LESS NOISE. MORE PERSPECTIVE.</span>
+          </footer>
         </div>
       </section>
-
-      <footer className="border-t border-white/10 px-6 py-6 text-center text-xs text-slate-500">
-        NewsMind Â· Personalized news, powered by AI
-      </footer>
     </main>
   );
 }
+

@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -33,21 +34,16 @@ export default function DailyDigest() {
     async function fetchDigest() {
       try {
         const response = await fetch(`${API_URL}/digest`);
-
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(
-            result.detail || "Could not load your daily digest."
-          );
+          throw new Error(result.detail || "Could not load daily briefing.");
         }
 
         setData(result);
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : "Could not connect to NewsMind API."
+          err instanceof Error ? err.message : "Could not connect to NewsMind."
         );
       } finally {
         setLoading(false);
@@ -58,110 +54,66 @@ export default function DailyDigest() {
   }, []);
 
   return (
-    <section className="mt-10 rounded-2xl border border-cyan-400/20 bg-[#101a2a] p-6 sm:p-8">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-semibold tracking-wider text-cyan-400">
-            PERSONALIZED AI BRIEFING
-          </p>
-          <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
-            Your Daily Digest
-          </h2>
-          <p className="mt-2 text-sm text-slate-400">
-            Your important stories, summarized and explained by AI.
-          </p>
-        </div>
-
-        <span className="w-fit rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1.5 text-xs text-cyan-300">
-          NEWSMIND AI
-        </span>
-      </div>
+    <section className="digest-panel">
+      <div className="ai-heading">YOUR PERSONALIZED INTELLIGENCE REPORT</div>
+      <h3>The world, in perspective.</h3>
+      <p className="ai-description">
+        A curated briefing generated from the latest articles in your news feed.
+      </p>
 
       {loading && (
-        <div className="mt-8 rounded-xl bg-white/[0.03] p-6 text-sm text-cyan-300">
-          Loading your personalized digest...
-        </div>
+        <div className="empty-state">Preparing your daily briefing...</div>
       )}
 
-      {error && (
-        <div className="mt-8 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-300">
-          {error}
-        </div>
-      )}
+      {error && <div className="error-state">{error}</div>}
 
       {!loading && !error && data?.status === "empty" && (
-        <div className="mt-8 rounded-xl bg-white/[0.03] p-6 text-sm text-slate-400">
+        <div className="empty-state">
           {data.message || "No relevant news is available right now."}
         </div>
       )}
 
       {!loading && !error && data?.status === "success" && (
         <>
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-            <span>{data.article_count} selected stories</span>
-            {data.digest_date && (
-              <>
-                <span>â€¢</span>
-                <span>{data.digest_date}</span>
-              </>
-            )}
-            <span>â€¢</span>
-            <span>Personalized to your interests</span>
+          <div className="digest-meta">
+            {data.article_count} SELECTED STORIES
+            {data.digest_date && `  /  ${data.digest_date}`}
+            {"  /  PERSONALIZED BRIEFING"}
           </div>
 
-          <div className="prose prose-invert prose-sm mt-6 max-w-none prose-headings:text-cyan-300 prose-p:leading-7 prose-a:text-cyan-300 prose-strong:text-slate-100 prose-li:my-1">
+          <div className="prose-digest">
             <ReactMarkdown>
               {data.digest || "No digest content was generated."}
             </ReactMarkdown>
           </div>
 
           {data.articles?.length > 0 && (
-            <div className="mt-8 border-t border-white/10 pt-6">
-              <h3 className="mb-4 text-lg font-semibold">
-                Articles included in this digest
-              </h3>
-
-              <div className="grid gap-4 md:grid-cols-2">
+            <>
+              <div className="section-kicker" style={{ marginTop: 32 }}>
+                THE STORIES BEHIND YOUR BRIEFING
+              </div>
+              <div className="digest-articles">
                 {data.articles.map((article, index) => (
                   <article
+                    className="digest-article"
                     key={`${article.link}-${index}`}
-                    className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
                   >
-                    <p className="text-xs font-semibold text-cyan-300">
-                      {article.source}
+                    <small>{article.source}</small>
+                    <h4>{article.title}</h4>
+                    <p>
+                      {article.summary || "Explore the original news story."}
                     </p>
-
-                    <h4 className="mt-2 font-semibold leading-6">
-                      {article.title}
-                    </h4>
-
-                    <p className="mt-2 text-sm leading-6 text-slate-400">
-                      {article.summary || "No article summary available."}
-                    </p>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {article.matched_interests.map((interest) => (
-                        <span
-                          key={interest}
-                          className="rounded-full border border-cyan-400/20 px-2.5 py-1 text-xs text-cyan-200"
-                        >
-                          {interest}
-                        </span>
-                      ))}
-                    </div>
-
                     <a
                       href={article.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 inline-block text-sm font-medium text-cyan-300 hover:text-cyan-200"
                     >
-                      Read original article â†—
+                      READ ORIGINAL STORY ↗
                     </a>
                   </article>
                 ))}
               </div>
-            </div>
+            </>
           )}
         </>
       )}
