@@ -1,129 +1,137 @@
-# 📰 NewsMind – Personalized AI News Agent
+# 🧠 NewsMind — Personalized AI News Agent
 
-**Your world, intelligently filtered.**
+**Your personal AI-powered news intelligence platform.**
 
-NewsMind is an AI-powered personalized news platform designed to help users stay informed without getting overwhelmed by information.
+NewsMind is an intelligent news aggregation and research platform that collects news from multiple RSS sources, organizes it by relevance, and uses AI to help users explore, understand, and summarize current events.
 
-It collects news from multiple sources, organizes articles around user interests, provides intelligent news retrieval, and uses Google's Gemini API to generate AI-powered answers and daily news briefings.
-
-## 🌐 Live Demo
-
-**[🚀 Open NewsMind Live](https://news-mind-pi.vercel.app/)**
-
-- **Frontend:** Deployed on Vercel
-- **Backend API:** Deployed on Render
-- **API Base URL:** https://newsmind-1.onrender.com
-
-Explore the live interface to discover personalized news, ask questions about current stories, and access AI-generated daily digests.
+Instead of switching between multiple news websites, NewsMind brings personalized news discovery, AI-powered research, and daily briefings into one place.
 
 ## ✨ Key Features
 
-### 📰 Personalized News Feed
-- Displays the latest available news articles.
-- Organizes news based on user interests.
-- Supports keyword-based search and category filtering.
-- Provides links to original news sources for verification.
+- **Discover News:** Explore the latest news collected from multiple trusted RSS sources.
+- **Personalized Feed:** Browse news based on topics and categories of interest.
+- **AI Research Desk:** Ask questions about current news and receive AI-generated answers supported by relevant articles.
+- **Daily Briefing:** Get an AI-generated summary of important news stories.
+- **Topic Intelligence:** Explore news through category-based filtering.
+- **Saved Stories:** Save interesting articles during your session.
+- **Automatic News Updates:** Fetch and synchronize fresh news automatically every 30 minutes.
+- **Responsive Interface:** Modern editorial-style interface designed for desktop and mobile screens.
 
-### 🎯 Intelligent News Ranking
-- Matches articles against predefined user-interest categories.
-- Uses lightweight TF-IDF-based ranking to identify relevant content.
-- Uses BM25-style keyword retrieval for query-based news search.
-- Compares keyword and interest-based ranking results.
+## 🛠️ Tech Stack
 
-### 🤖 Ask NewsMind
-- AI-powered question-answering interface.
-- Retrieves relevant news articles before generating answers.
-- Uses Google Gemini API to produce contextual responses.
-- Helps users understand news topics through conversational interaction.
-
-### 📑 Personalized Daily Digest
-- Generates AI-powered summaries of important news.
-- Selects relevant articles from the available news collection.
-- Presents important stories in a concise briefing format.
-- Uses caching to avoid unnecessary repeated generation.
-
-## 🛠️ Technology Stack
-
-| Component | Technologies |
+| Layer | Technologies |
 |---|---|
-| Frontend | Next.js, React, TypeScript |
+| Frontend | Next.js 16, React, TypeScript |
+| Styling | Custom CSS |
 | Backend | Python, FastAPI |
-| AI / LLM | Google Gemini API |
-| News Retrieval | BM25-style keyword retrieval |
-| News Ranking | TF-IDF and cosine similarity |
-| Data Processing | Python, JSON |
+| AI Integration | Google Gemini API |
+| News Collection | RSS Feeds, Feedparser |
+| Database | Supabase |
+| News Retrieval | TF-IDF / BM25-based relevance retrieval and ranking |
 | Deployment | Vercel, Render |
+| Automation | GitHub Actions |
 | Version Control | Git, GitHub |
 
-**Performance optimization:** The original Sentence Transformers-based implementation was replaced with lightweight Python-based retrieval and ranking methods to reduce memory consumption and make backend deployment more practical on limited resources.
-
-## 🏗️ Project Architecture
+## 🏗️ System Architecture
 
 ```text
-                    USER
-                      |
-                      v
-             Next.js Frontend
-                (Vercel)
-                      |
-                      v
-              FastAPI Backend
-                (Render)
-                      |
-          +-----------+-----------+
-          |           |           |
-          v           v           v
-      News Feed   News Search   AI Services
-          |           |           |
-          v           v           v
-       Ranking    BM25-style   Gemini API
-       TF-IDF     Retrieval    Integration
-          |                       |
-          +-----------+-----------+
-                      |
-                      v
-              Personalized News
-                & Daily Digest
+          RSS NEWS SOURCES
+                 |
+                 v
+        News Ingestion Pipeline
+                 |
+                 v
+       News Processing & Ranking
+                 |
+                 v
+             SUPABASE
+          (News Database)
+                 |
+          +------+------+
+          |             |
+          v             v
+    News Retrieval   Daily Digest
+          |             |
+          v             v
+      FastAPI Backend
+          |
+     +----+----------+
+     |               |
+     v               v
+  Gemini AI       News APIs
+     |               |
+     +-------+-------+
+             |
+             v
+       Next.js Frontend
+             |
+             v
+        NEWSMIND UI
 ```
 
-## 📁 Project Structure
+## 🤖 AI & News Intelligence
 
-```text
-NewsMind/
-│
-├── backend/
-│   └── app/
-│       ├── main.py
-│       ├── news_retrieval.py
-│       ├── semantic_ranking.py
-│       ├── digest_generator.py
-│       ├── relevance_ranking.py
-│       ├── compare_rankings.py
-│       ├── evaluate_rankings.py
-│       └── news_ingestion.py
-│
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   └── components/
-│   ├── package.json
-│   └── ...
-│
-├── data/
-│   └── processed/
-│       ├── news_articles.json
-│       ├── ranked_news.json
-│       ├── semantic_ranked_news.json
-│       └── ...
-│
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
+NewsMind combines news retrieval with generative AI to provide context-aware news assistance.
 
-## ⚙️ Run Locally
+- Collects articles from multiple RSS feeds.
+- Processes and ranks articles based on relevance.
+- Uses title weighting, phrase normalization, and BM25-based retrieval improvements to improve search relevance.
+- Retrieves relevant articles from Supabase.
+- Passes retrieved context to the Gemini API for AI-powered responses.
+- Includes fallback handling for AI API quota and availability issues.
 
-### 1. Clone the Repository
+## 📰 News Sources
+
+The ingestion pipeline has been configured with sources including:
+
+- BBC News
+- NPR
+- BBC Technology
+- TechCrunch AI
+- The Verge AI
+- MIT Technology Review
+- OpenAI News
+
+## 🔌 Backend API Endpoints
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/health` | GET | Check backend health |
+| `/news` | GET | Retrieve latest news |
+| `/ask` | POST | Ask AI questions about news |
+| `/digest` | GET | Retrieve daily news briefing |
+| `/refresh-news` | POST | Trigger protected news refresh |
+
+The news refresh endpoint uses token-based authentication through the `X-Refresh-Token` header.
+
+## ⚙️ Automated News Pipeline
+
+NewsMind uses GitHub Actions to automate news updates.
+
+1. GitHub Actions triggers the scheduled workflow every 30 minutes.
+2. The workflow calls the deployed FastAPI refresh endpoint.
+3. The backend fetches new articles from configured RSS sources.
+4. Articles are processed, ranked, and synchronized with Supabase.
+5. The frontend retrieves updated news from the backend.
+
+This reduces the need for manual news updates.
+
+## 🚀 Project Deployment
+
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Database | Supabase |
+| Scheduled Refresh | GitHub Actions |
+
+**Live Application:** [NewsMind](https://news-mind-pi.vercel.app/)
+
+**GitHub Repository:** [vivekpandey11/NewsMind](https://github.com/vivekpandey11/NewsMind)
+
+## 💻 Local Setup
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/vivekpandey11/NewsMind.git
@@ -132,16 +140,11 @@ cd NewsMind
 
 ### 2. Backend Setup
 
-Create a virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate it on Windows:
+Create and activate a virtual environment:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
 Install dependencies:
@@ -150,112 +153,53 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root:
+Configure the backend environment variables in `.env`:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
+NEWS_REFRESH_TOKEN=your_refresh_token
+SUPABASE_URL=your_supabase_url
+SUPABASE_KEY=your_supabase_key
 ```
 
-Start the FastAPI backend:
+Start the backend:
 
 ```bash
 uvicorn backend.app.main:app --reload
 ```
 
-Backend URL:
+Backend documentation:
 
-```text
-http://127.0.0.1:8000
-```
-
-API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
+`http://127.0.0.1:8000/docs`
 
 ### 3. Frontend Setup
 
-Open a separate terminal:
+Open another terminal:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend URL:
+Open:
 
-```text
-http://localhost:3000
-```
+`http://localhost:3000`
 
-## 🔐 Environment Variables
+## 🔐 Security & Reliability
 
-The backend requires a Google Gemini API key.
+- API credentials are managed through environment variables.
+- News refresh is protected using token-based authentication.
+- Supabase provides persistent storage for collected news.
+- AI quota and availability issues are handled through fallback mechanisms.
+- Automated refresh reduces dependency on manual execution.
 
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
+## 🎯 Project Objective
 
-For production deployment, configure the frontend API base URL to point to the deployed Render backend:
+The goal of NewsMind is to make news consumption more intelligent, personalized, and efficient by combining automated news ingestion, relevance-based retrieval, generative AI, and a modern web interface.
 
-```text
-https://newsmind-1.onrender.com
-```
-
-Configure the frontend's API URL using the environment variable expected by the frontend code in Vercel Project Settings.
-
-**Security:** Never commit API keys, `.env` files, or other sensitive credentials to GitHub.
-
-## 🚀 Deployment
-
-### Frontend – Vercel
-- Connected to the GitHub repository.
-- Root directory: `frontend`.
-- Production URL: https://news-mind-pi.vercel.app/
-
-### Backend – Render
-- FastAPI application deployed as a Web Service.
-- Start command:
-
-```bash
-uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
-```
-
-- Backend URL: https://newsmind-1.onrender.com
-
-## 📊 Ranking and Evaluation
-
-NewsMind includes scripts for comparing and evaluating its ranking approaches.
-
-```bash
-python -m backend.app.semantic_ranking
-python -m backend.app.compare_rankings
-python -m backend.app.evaluate_rankings
-```
-
-The evaluation workflow compares the top-ranked articles from keyword-based and TF-IDF-based ranking and calculates their Top-5 Jaccard overlap.
-
-This helps analyze how different ranking strategies prioritize available news articles.
-
-## 🔮 Future Improvements
-
-- Real-time news ingestion and refresh scheduling.
-- More advanced personalization based on reading preferences.
-- Improved relevance evaluation using larger news datasets.
-- Better retrieval and ranking optimization.
-- User authentication and saved interests.
-- Expanded news source coverage.
-- Improved monitoring and production performance.
-
-## 👨‍💻 Author
-
-**Vivek Pandey**
-
-- GitHub: [vivekpandey11](https://github.com/vivekpandey11)
-- Project Repository: [NewsMind](https://github.com/vivekpandey11/NewsMind)
+**NewsMind transforms traditional news browsing into an AI-powered news intelligence experience.**
 
 ---
 
-**NewsMind – Your world, intelligently filtered.**
+*Built as an end-to-end AI/ML and full-stack development project.*
