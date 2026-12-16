@@ -1,8 +1,12 @@
-﻿import re
+﻿
+import re
 import math
 from collections import Counter
 
 from backend.app.supabase_store import get_articles
+
+
+
 
 STOP_WORDS = {
     "the", "is", "are", "was", "were", "a", "an", "and",
@@ -15,24 +19,53 @@ STOP_WORDS = {
     "latest", "news"
 }
 
+# Normalize equivalent phrases before tokenization.
+PHRASE_NORMALIZATIONS = {
+    "artificial intelligence": "ai",
+    "generative artificial intelligence": "generative ai",
+    "gen ai": "generative ai",
+}
+
 _cached_signature = None
 _cached_articles = []
-_cached_tokens = []
+_cached_title_tokens = []
+_cached_summary_tokens = []
 _cached_doc_freq = Counter()
-_cached_avg_length = 0
+_cached_avg_title_length = 0
+_cached_avg_summary_length = 0
+
+
+def normalize_text(text: str) -> str:
+    text = (text or "").lower()
+
+    for phrase, replacement in PHRASE_NORMALIZATIONS.items():
+        text = re.sub(
+            r"\b" + re.escape(phrase) + r"\b",
+            replacement,
+            text
+        )
+
+    return text
 
 
 def tokenize(text: str) -> list[str]:
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return [word for word in words if word not in STOP_WORDS]
+    normalized = normalize_text(text)
+    words = re.findall(r"[a-z0-9]+", normalized)
+
+    return [
+        word for word in words
+        if word not in STOP_WORDS
+    ]
 
 
 def get_article_data():
     global _cached_signature
     global _cached_articles
-    global _cached_tokens
+    global _cached_title_tokens
+    global _cached_summary_tokens
     global _cached_doc_freq
-    global _cached_avg_length
+    global _cached_avg_title_length
+    global _cached_avg_summary_length
 
     articles = get_articles(limit=500)
 
@@ -47,36 +80,99 @@ def get_article_data():
     if _cached_signature != signature:
         print("Loading news from Supabase and building search index...")
 
-        article_tokens = []
+        title_documents = []
+        summary_documents = []
         doc_freq = Counter()
 
         for article in articles:
-            text = (
-                f"{article.get('title', '')} "
-                f"{article.get('summary', '')}"
-            )
+            title_tokens = tokenize(article.get("title", ""))
+            summary_tokens = tokenize(article.get("summary", ""))
 
-            tokens = tokenize(text)
-            article_tokens.append(tokens)
-            doc_freq.update(set(tokens))
+            title_documents.append(title_tokens)
+            summary_documents.append(summary_tokens)
 
-        total_length = sum(len(tokens) for tokens in article_tokens)
+            combined_tokens = set(title_tokens + summary_tokens)
+            doc_freq.update(combined_tokens)
+
+        total_title_length = sum(
+            len(tokens) for tokens in title_documents
+        )
+
+        total_summary_length = sum(
+            len(tokens) for tokens in summary_documents
+        )
 
         _cached_articles = articles
-        _cached_tokens = article_tokens
+        _cached_title_tokens = title_documents
+        _cached_summary_tokens = summary_documents
         _cached_doc_freq = doc_freq
-        _cached_avg_length = (
-            total_length / len(article_tokens)
-            if article_tokens else 0
+
+        count = len(articles)
+
+        _cached_avg_title_length = (
+            total_title_length / count if count else 0
         )
+
+        _cached_avg_summary_length = (
+            total_summary_length / count if count else 0
+        )
+
         _cached_signature = signature
 
     return (
         _cached_articles,
-        _cached_tokens,
+        _cached_title_tokens,
+        _cached_summary_tokens,
         _cached_doc_freq,
-        _cached_avg_length,
+        _cached_avg_title_length,
+        _cached_avg_summary_length,
     )
+
+
+def bm25_score(
+    query_counts,
+    document_tokens,
+    doc_freq,
+    total_docs,
+    average_length,
+    k1=1.5,
+    b=0.75,
+):
+    if not document_tokens:
+        return 0.0
+
+    term_counts = Counter(document_tokens)
+    doc_length = len(document_tokens)
+    score = 0.0
+
+    for term, query_count in query_counts.items():
+        frequency = term_counts.get(term, 0)
+
+        if frequency == 0:
+            continue
+
+        document_frequency = doc_freq.get(term, 0)
+
+        idf = math.log(
+            1 + (
+                total_docs - document_frequency + 0.5
+            ) / (document_frequency + 0.5)
+        )
+
+        length_norm = (
+            1 - b + b * doc_length / average_length
+            if average_length else 1
+        )
+
+        denominator = frequency + k1 * length_norm
+
+        term_score = (
+            idf * frequency * (k1 + 1) / denominator
+        )
+
+        score += term_score * query_count
+
+    return score
 
 
 def retrieve_news(query: str, top_k: int = 3) -> list[dict]:
@@ -85,9 +181,16 @@ def retrieve_news(query: str, top_k: int = 3) -> list[dict]:
     if not query or top_k < 1:
         return []
 
-    articles, documents, doc_freq, avg_length = get_article_data()
+    (
+        articles,
+        title_documents,
+        summary_documents,
+        doc_freq,
+        avg_title_length,
+        avg_summary_length,
+    ) = get_article_data()
 
-    if not articles or not documents:
+    if not articles:
         return []
 
     query_tokens = tokenize(query)
@@ -96,49 +199,32 @@ def retrieve_news(query: str, top_k: int = 3) -> list[dict]:
         return []
 
     query_counts = Counter(query_tokens)
-    total_docs = len(documents)
-
-    k1 = 1.5
-    b = 0.75
+    total_docs = len(articles)
 
     results = []
 
     for index, article in enumerate(articles):
-        document = documents[index]
+        title_tokens = title_documents[index]
+        summary_tokens = summary_documents[index]
 
-        if not document:
-            continue
+        title_score = bm25_score(
+            query_counts,
+            title_tokens,
+            doc_freq,
+            total_docs,
+            avg_title_length,
+        )
 
-        term_counts = Counter(document)
-        doc_length = len(document)
-        score = 0.0
+        summary_score = bm25_score(
+            query_counts,
+            summary_tokens,
+            doc_freq,
+            total_docs,
+            avg_summary_length,
+        )
 
-        for term, query_count in query_counts.items():
-            frequency = term_counts.get(term, 0)
-
-            if frequency == 0:
-                continue
-
-            document_frequency = doc_freq.get(term, 0)
-
-            idf = math.log(
-                1 + (
-                    total_docs - document_frequency + 0.5
-                ) / (document_frequency + 0.5)
-            )
-
-            length_norm = (
-                1 - b + b * doc_length / avg_length
-                if avg_length else 1
-            )
-
-            denominator = frequency + k1 * length_norm
-
-            term_score = (
-                idf * frequency * (k1 + 1) / denominator
-            )
-
-            score += term_score * query_count
+        # Give article titles more importance than summaries.
+        score = (title_score * 2.0) + summary_score
 
         if score <= 0:
             continue
@@ -167,7 +253,8 @@ def retrieve_news(query: str, top_k: int = 3) -> list[dict]:
 
 if __name__ == "__main__":
     question = input("What news topic do you want to explore? ")
-    results = retrieve_news(question)
+
+    results = retrieve_news(question, top_k=10)
 
     for index, article in enumerate(results, start=1):
         print(f"\n{index}. {article['title']}")

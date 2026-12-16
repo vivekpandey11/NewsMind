@@ -11,6 +11,11 @@ OUTPUT_FILE = PROJECT_ROOT / "data" / "processed" / "news_articles.json"
 FEEDS = {
     "BBC News": "https://feeds.bbci.co.uk/news/world/rss.xml",
     "NPR News": "https://feeds.npr.org/1001/rss.xml",
+    "BBC Technology": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "TechCrunch AI": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "The Verge AI": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "MIT Technology Review AI": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    "OpenAI News": "https://openai.com/news/rss.xml",
 }
 
 TRACKING_PARAMS = {
